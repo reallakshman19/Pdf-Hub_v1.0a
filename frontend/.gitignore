@@ -1,0 +1,34 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+dist-sdk-client
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Phase 8G generated performance corpus
+performance/fixtures/phase8g/
+
+# Phase 8G generated benchmark observations/reports
+performance/results/
+
+# Generated optional PaddleOCR comparison assets
+/public/ocr-models/verified-table-v6-small-b8f84f0/

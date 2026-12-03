@@ -1,0 +1,55 @@
+name: V3.1 Relay
+
+on:
+  pull_request:
+    branches: ['main']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  v31-relay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Pdf-Hub
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout live Engineering Relay V3.1
+        uses: actions/checkout@v4
+        with:
+          repository: reallakshman19/Common
+          ref: main
+          fetch-depth: 1
+          path: _common_v31
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install relay validator dependencies
+        run: python -m pip install --disable-pip-version-check PyYAML jsonschema
+
+      - name: Resolve exact live V3.1 basis
+        id: v31_basis
+        shell: bash
+        run: |
+          python _common_v31/skills/engineering-pr-delivery-v3.1/scripts/live_protocol_basis.py --json | tee /tmp/v31-basis.json
+          COMMON_SHA="$(git -C _common_v31 rev-parse HEAD)"
+          echo "common_sha=$COMMON_SHA" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Engineering Relay V3.1 live basis"
+            echo
+            echo "- Common/main resolved SHA: `$COMMON_SHA`"
+            echo "- Basis JSON: `$(cat /tmp/v31-basis.json)`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Validate V3.1 recorder foundation
+        run: python _common_v31/skills/engineering-pr-delivery-v3.1/scripts/validate_foundation.py .
+
+      - name: Validate current PR task binding and live protocol basis
+        if: ${{ github.event_name == 'pull_request' }}
+        run: python _common_v31/skills/engineering-pr-delivery-v3.1/scripts/validate_task_binding.py --root . --event "$GITHUB_EVENT_PATH" --require-current-protocol-basis

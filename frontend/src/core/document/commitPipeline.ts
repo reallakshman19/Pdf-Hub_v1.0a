@@ -1,0 +1,219 @@
+import { FileAdapter } from '@/adapters/file/FileAdapter';
+import { PdfEditAdapter } from '@/adapters/pdf-edit/PdfEditAdapter';
+import { bakeCalloutElementsIntoPdf, type CalloutExportWarning } from '@/core/callout/exporter';
+import type { PdfAnnotation } from '@/core/annotations/types';
+import type { NativeDeletionAuthorization } from '@/core/annotations/nativeIntegrity';
+import type { PlacedElement } from '@/core/callout/types';
+import { writeNativePdfAnnotations, type DeferredNativeAnnotationEdit } from '@/core/pdf-annotations/nativeAnnotationWriter';
+import { flattenNativePdfAnnotationsWithPageCount } from '@/core/pdf-annotations/flattenNativePdfAnnotations';
+import { writeCustomBookmarksToPdfOutlines } from '@/core/pdf/pdfOutlines';
+import { applyAcroFormUpdatesToPdf } from '@/core/pdf-forms/acroFormEngine';
+import type { AcroFormFieldValue } from '@/core/pdf-forms/types';
+import type { AppBookmark } from '@/core/bookmarks/types';
+
+export interface ComposeCommittedPdfInput {
+  baseBytes: Uint8Array;
+  annotations: PdfAnnotation[];
+  writerElements: PlacedElement[];
+  /** Caller has loaded the complete managed annotation model for these bytes. */
+  replaceManagedAnnotations?: boolean;
+  nativeDeletionAuthorization?: NativeDeletionAuthorization;
+  /** Optional custom user bookmarks to append to native PDF `/Outlines`. */
+  customBookmarks?: readonly AppBookmark[];
+  /** Optional dirty interactive AcroForm values to write before saving/exporting. */
+  formFieldValues?: Readonly<Record<string, AcroFormFieldValue>>;
+  /** When true on flattened export, flattens AcroForm widgets into page graphics. */
+  flattenFormFields?: boolean;
+}
+
+export interface ComposeCommittedPdfResult {
+  bytes: Uint8Array;
+  pageCount: number;
+  documentKey: string;
+  committedAnnotationCount: number;
+  committedWriterElementCount: number;
+  hadAnnotations: boolean;
+  hadWriterElements: boolean;
+  writerExportWarnings: CalloutExportWarning[];
+  deferredNativeEdits?: DeferredNativeAnnotationEdit[];
+}
+
+/**
+ * Creates a flattened PDF copy for explicit export/recovery workflows.
+ *
+ * This path intentionally burns application annotations into page content.
+ * Normal Save must use composeEditablePdf() instead.
+ */
+export async function composeCommittedPdf(
+  input: ComposeCommittedPdfInput,
+): Promise<ComposeCommittedPdfResult> {
+  const annotations = Array.isArray(input.annotations) ? input.annotations : [];
+  const writerElements = Array.isArray(input.writerElements) ? input.writerElements : [];
+
+  let nextBytes: Uint8Array = new Uint8Array(input.baseBytes);
+  const writerExportWarnings: CalloutExportWarning[] = [];
+
+  if (writerElements.length > 0) {
+    const rawBytes = await bakeCalloutElementsIntoPdf(nextBytes, writerElements, {
+      preferSemantic: true,
+      allowRasterFallback: true,
+      collectWarnings: (warnings) => writerExportWarnings.push(...warnings),
+    });
+    nextBytes = new Uint8Array(rawBytes.buffer as ArrayBuffer, rawBytes.byteOffset, rawBytes.byteLength);
+  }
+
+  if (annotations.length > 0 || input.replaceManagedAnnotations) {
+    // Apply pending native edits first, retaining the original /AP resources
+    // for unchanged imported annotations. Only an explicitly hydrated caller
+    // may remove PDF-native annotations omitted from the local model.
+    const native = await writeNativePdfAnnotations(nextBytes, annotations, {
+      replaceManagedAnnotations: input.replaceManagedAnnotations,
+      nativeDeletionAuthorization: input.nativeDeletionAuthorization,
+      sourceBytesForAuthorization: input.baseBytes,
+    });
+    nextBytes = new Uint8Array(native.bytes);
+  }
+
+  // The old PdfEditAdapter.exportWithAnnotations drew simplified HTML/SVG
+  // substitutes over the native originals and did not remove /Annots. Baking
+  // the real appearance Form XObjects preserves CAD vectors and removes
+  // editable annotation identities only in this explicit export path.
+  const flattened = await flattenNativePdfAnnotationsWithPageCount(nextBytes);
+  nextBytes = flattened.bytes;
+  let serializedPageCount: number | undefined = flattened.pageCount;
+
+  if (
+    input.flattenFormFields
+    || (input.formFieldValues && Object.keys(input.formFieldValues).length > 0)
+  ) {
+    const withForm = await applyAcroFormUpdatesToPdf(
+      nextBytes,
+      input.formFieldValues ?? {},
+      { flatten: true },
+    );
+    serializedPageCount = undefined;
+    nextBytes = new Uint8Array(
+      withForm.buffer as ArrayBuffer,
+      withForm.byteOffset,
+      withForm.byteLength,
+    );
+  }
+
+  if (input.customBookmarks && input.customBookmarks.length > 0) {
+    const outlined = await writeCustomBookmarksToPdfOutlines(nextBytes, input.customBookmarks);
+    if (outlined !== nextBytes) serializedPageCount = undefined;
+    nextBytes = new Uint8Array(
+      outlined.buffer as ArrayBuffer,
+      outlined.byteOffset,
+      outlined.byteLength,
+    );
+  }
+
+  // Only trust a count from the pass that produced these exact bytes. A
+  // later transform or an untouched input still needs its own count.
+  const pageCount = serializedPageCount ?? await PdfEditAdapter.countPages(nextBytes);
+  const documentKey = await FileAdapter.hashBytes(nextBytes);
+
+  return {
+    bytes: new Uint8Array(nextBytes.buffer as ArrayBuffer, nextBytes.byteOffset, nextBytes.byteLength),
+    pageCount,
+    documentKey,
+    committedAnnotationCount: annotations.length,
+    committedWriterElementCount: writerElements.length,
+    hadAnnotations: annotations.length > 0,
+    hadWriterElements: writerElements.length > 0,
+    writerExportWarnings,
+  };
+}
+
+/**
+ * Creates the bytes for normal Save / Save As.
+ *
+ * Writer elements are committed as document content, while annotations are
+ * serialized as editable native PDF /Annot objects.
+ */
+export async function composeEditablePdf(
+  input: ComposeCommittedPdfInput & { preserveUnsupportedNativeEdits?: boolean },
+): Promise<ComposeCommittedPdfResult> {
+  const annotations = Array.isArray(input.annotations) ? input.annotations : [];
+  const writerElements = Array.isArray(input.writerElements) ? input.writerElements : [];
+
+  let nextBytes: Uint8Array = new Uint8Array(input.baseBytes);
+  let serializedPageCount: number | undefined;
+  let deferredNativeEdits: DeferredNativeAnnotationEdit[] | undefined;
+  const writerExportWarnings: CalloutExportWarning[] = [];
+
+  if (writerElements.length > 0) {
+    const rawBytes = await bakeCalloutElementsIntoPdf(nextBytes, writerElements, {
+      preferSemantic: true,
+      allowRasterFallback: true,
+      collectWarnings: (warnings) => writerExportWarnings.push(...warnings),
+    });
+    nextBytes = new Uint8Array(
+      rawBytes.buffer as ArrayBuffer,
+      rawBytes.byteOffset,
+      rawBytes.byteLength,
+    );
+  }
+
+  if (annotations.length > 0 || input.replaceManagedAnnotations) {
+    const native = await writeNativePdfAnnotations(nextBytes, annotations, {
+      replaceManagedAnnotations: input.replaceManagedAnnotations,
+      nativeDeletionAuthorization: input.nativeDeletionAuthorization,
+      sourceBytesForAuthorization: input.baseBytes,
+      preserveUnsupportedNativeEdits: input.preserveUnsupportedNativeEdits,
+    });
+    nextBytes = native.bytes;
+    deferredNativeEdits = native.deferredNativeEdits;
+    serializedPageCount = native.pageCount;
+  }
+
+  if (input.formFieldValues && Object.keys(input.formFieldValues).length > 0) {
+    const withForm = await applyAcroFormUpdatesToPdf(
+      nextBytes,
+      input.formFieldValues,
+      { flatten: false },
+    );
+    serializedPageCount = undefined;
+    nextBytes = new Uint8Array(
+      withForm.buffer as ArrayBuffer,
+      withForm.byteOffset,
+      withForm.byteLength,
+    );
+  }
+
+  if (input.customBookmarks && input.customBookmarks.length > 0) {
+    const outlined = await writeCustomBookmarksToPdfOutlines(nextBytes, input.customBookmarks);
+    if (outlined !== nextBytes) serializedPageCount = undefined;
+    nextBytes = new Uint8Array(
+      outlined.buffer as ArrayBuffer,
+      outlined.byteOffset,
+      outlined.byteLength,
+    );
+  }
+
+  // Only trust a count from the pass that produced these exact bytes. A
+  // later transform or an untouched input still needs its own count.
+  const pageCount = serializedPageCount ?? await PdfEditAdapter.countPages(nextBytes);
+  const documentKey = await FileAdapter.hashBytes(nextBytes);
+
+  return {
+    bytes: new Uint8Array(
+      nextBytes.buffer as ArrayBuffer,
+      nextBytes.byteOffset,
+      nextBytes.byteLength,
+    ),
+    pageCount,
+    documentKey,
+    committedAnnotationCount: annotations.length - (deferredNativeEdits?.length ?? 0),
+    committedWriterElementCount: writerElements.length,
+    hadAnnotations: annotations.length > 0,
+    hadWriterElements: writerElements.length > 0,
+    writerExportWarnings,
+    ...(deferredNativeEdits?.length ? { deferredNativeEdits } : {}),
+  };
+}
+
+export async function makeCommittedDocumentKey(bytes: Uint8Array): Promise<string> {
+  return FileAdapter.hashBytes(bytes);
+}

@@ -1,0 +1,262 @@
+import { writerFooterAppearance, WRITER_FOOTER_BOTTOM, WRITER_FOOTER_MIN_BOTTOM_MARGIN, WRITER_FOOTER_SEPARATOR } from '../../writerRunningFooter';
+import {
+  AlignmentType,
+  BorderStyle,
+  Header,
+  Footer,
+  PageNumber,
+  TextRun,
+  Document,
+  LevelFormat,
+  Packer,
+  Paragraph,
+  Table,
+} from 'docx';
+import { normalizeWriterRunningHeader, writerHeaderAppearance, WRITER_HEADER_TOP, WRITER_HEADER_FONT_SIZE, WRITER_HEADER_RULE_COLOR } from '../../writerRunningHeader';
+import type { WriterPageSetupV2 } from '../../types';
+import type { PortableExportBlock, WriterDocxExportDiagnostic } from './types';
+import {
+  DEFAULT_DOCX_FONT_FAMILY,
+  DEFAULT_DOCX_FONT_SIZE_PT,
+  inchToTwip,
+  ptToHalfPoints,
+  ptToTwip,
+} from './docxUnits';
+import { renderHeadingBlock } from './renderHeadingBlock';
+import { renderImageBlock } from './renderImageBlock';
+import { renderListBlock } from './renderListBlock';
+import { renderPageBreakBlock } from './renderPageBreakBlock';
+import { renderParagraphBlock } from './renderParagraphBlock';
+import { renderTableBlock } from './renderTableBlock';
+import type { WriterDocxAssetResolver } from './writerDocxAssetResolver';
+
+export interface BuildWriterDocxDocumentInput {
+  blocks: PortableExportBlock[];
+  assets: WriterDocxAssetResolver;
+  title?: string;
+  pageSetup?: WriterPageSetupV2;
+}
+
+export interface BuildWriterDocxDocumentResult {
+  bytes: Uint8Array;
+  diagnostics: WriterDocxExportDiagnostic[];
+}
+
+type DocxDocumentChild = Paragraph | Table;
+
+export async function buildWriterDocxDocument(
+  input: BuildWriterDocxDocumentInput,
+): Promise<BuildWriterDocxDocumentResult> {
+  const diagnostics: WriterDocxExportDiagnostic[] = [];
+  const children: DocxDocumentChild[] = [];
+
+  for (const block of input.blocks) {
+    if (block.type === 'paragraph') {
+      children.push(renderParagraphBlock(block));
+      continue;
+    }
+
+    if (block.type === 'heading') {
+      children.push(renderHeadingBlock(block));
+      continue;
+    }
+
+    if (block.type === 'list') {
+      children.push(...renderListBlock(block));
+      continue;
+    }
+
+    if (block.type === 'table') {
+      children.push(renderTableBlock(block));
+      continue;
+    }
+
+    if (block.type === 'image') {
+      children.push(
+        ...(await renderImageBlock(block, input.assets, diagnostics, input.pageSetup)),
+      );
+      continue;
+    }
+
+    if (block.type === 'pageBreak') {
+      children.push(renderPageBreakBlock());
+    }
+  }
+
+  if (children.length === 0) {
+    children.push(new Paragraph(''));
+  }
+
+  const headerAppearance = writerHeaderAppearance(input.pageSetup);
+  const runningHeader = normalizeWriterRunningHeader(input.pageSetup?.runningHeader);
+  const footer = writerFooterAppearance(input.pageSetup);
+  const document = new Document({
+    ...(footer.pageNumbers ? { features: { updateFields: true } } : {}),
+    creator: 'PDF Hub Writer V2',
+    title: input.title ?? 'Writer V2 DOCX Export',
+    styles: {
+      default: {
+        document: {
+          run: {
+            font: DEFAULT_DOCX_FONT_FAMILY,
+            size: ptToHalfPoints(DEFAULT_DOCX_FONT_SIZE_PT),
+          },
+          paragraph: {
+            spacing: {
+              after: 120,
+            },
+          },
+        },
+      },
+      paragraphStyles: [
+        {
+          id: 'Heading1',
+          name: 'Heading 1',
+          basedOn: 'Normal',
+          next: 'Normal',
+          quickFormat: true,
+          run: {
+            bold: true,
+            size: ptToHalfPoints(20),
+            font: DEFAULT_DOCX_FONT_FAMILY,
+          },
+          paragraph: {
+            spacing: {
+              before: 240,
+              after: 120,
+            },
+          },
+        },
+        {
+          id: 'Heading2',
+          name: 'Heading 2',
+          basedOn: 'Normal',
+          next: 'Normal',
+          quickFormat: true,
+          run: {
+            bold: true,
+            size: ptToHalfPoints(16),
+            font: DEFAULT_DOCX_FONT_FAMILY,
+          },
+          paragraph: {
+            spacing: {
+              before: 200,
+              after: 100,
+            },
+          },
+        },
+        {
+          id: 'Heading3',
+          name: 'Heading 3',
+          basedOn: 'Normal',
+          next: 'Normal',
+          quickFormat: true,
+          run: {
+            bold: true,
+            size: ptToHalfPoints(14),
+            font: DEFAULT_DOCX_FONT_FAMILY,
+          },
+          paragraph: {
+            spacing: {
+              before: 160,
+              after: 80,
+            },
+          },
+        },
+      ],
+    },
+    numbering: {
+      config: [
+        {
+          reference: 'writer-v2-numbering',
+          levels: Array.from({ length: 9 }, (_, level) => ({
+            level,
+            format: LevelFormat.DECIMAL,
+            text: `%${level + 1}.`,
+            alignment: AlignmentType.LEFT,
+            style: {
+              paragraph: {
+                indent: {
+                  left: 720 + level * 360,
+                  hanging: 360,
+                },
+              },
+            },
+          })),
+        },
+      ],
+    },
+    sections: [
+      {
+        properties: {
+          page: createDocxPageProperties(input.pageSetup),
+        },
+        ...(runningHeader ? {
+          headers: { default: new Header({ children: [new Paragraph({
+            spacing: { before: 0, after: 0 },
+            alignment: headerAppearance.alignment,
+            ...(headerAppearance.rule ? {
+              border: { bottom: { style: BorderStyle.SINGLE, size: 6, space: 3, color: headerAppearance.ruleColor.slice(1) } },
+            } : {}),
+            children: [new TextRun({
+              text: runningHeader, font: 'Arial', size: ptToHalfPoints(WRITER_HEADER_FONT_SIZE),
+              color: WRITER_HEADER_RULE_COLOR.slice(1),
+            })],
+          })] }) },
+        } : {}),
+        ...(footer.text || footer.pageNumbers ? {
+          footers: { default: new Footer({ children: [new Paragraph({
+            spacing: { before: 0, after: 0 },
+            alignment: footer.alignment,
+            children: [new TextRun({
+              children: [
+                ...(footer.text ? [footer.text] : []),
+                ...(footer.text && footer.pageNumbers ? [WRITER_FOOTER_SEPARATOR] : []),
+                ...(footer.pageNumbers ? ['Page ', PageNumber.CURRENT, ' of ', PageNumber.TOTAL_PAGES] : []),
+              ],
+              font: 'Arial', size: ptToHalfPoints(WRITER_HEADER_FONT_SIZE), color: WRITER_HEADER_RULE_COLOR.slice(1),
+            })],
+          })] }) },
+        } : {}),
+        children,
+      },
+    ],
+  });
+
+  const blob = await Packer.toBlob(document);
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+
+  return {
+    bytes,
+    diagnostics,
+  };
+}
+
+function createDocxPageProperties(pageSetup: WriterPageSetupV2 | undefined) {
+  if (!pageSetup) {
+    return {
+      margin: {
+        top: inchToTwip(1),
+        right: inchToTwip(1),
+        bottom: inchToTwip(1),
+        left: inchToTwip(1),
+      },
+    };
+  }
+
+  const footer = writerFooterAppearance(pageSetup);
+  return {
+    size: {
+      width: ptToTwip(pageSetup.width),
+      height: ptToTwip(pageSetup.height),
+    },
+    margin: {
+      top: ptToTwip(pageSetup.marginTop),
+      right: ptToTwip(pageSetup.marginRight),
+      bottom: ptToTwip(Math.max(pageSetup.marginBottom, footer.text || footer.pageNumbers ? WRITER_FOOTER_MIN_BOTTOM_MARGIN : 0)),
+      left: ptToTwip(pageSetup.marginLeft),
+      ...(pageSetup.runningHeader ? { header: ptToTwip(WRITER_HEADER_TOP) } : {}),
+      ...(footer.text || footer.pageNumbers ? { footer: ptToTwip(WRITER_FOOTER_BOTTOM) } : {}),
+    },
+  };
+}

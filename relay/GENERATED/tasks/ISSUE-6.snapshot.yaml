@@ -1,0 +1,467 @@
+{
+  "schema_version": "relay-v3.1-task-snapshot",
+  "authority": "DERIVED_READ_MODEL",
+  "source_protocol": "V3_1",
+  "protocol_basis": {
+    "protocol": "V3.1",
+    "common_repository": "reallaksh19/Common",
+    "common_sha": "63ad7af77be6ff25146097fc9071ba1bf6325763",
+    "two_pass_revision": "TPG-2P-2026-09-28-R3"
+  },
+  "identity": {
+    "work_package": null,
+    "ep": null,
+    "issue": 6,
+    "delivery_vehicle": 48
+  },
+  "purpose": {
+    "programme_outcome": "Professional, Personal and Basic PDF editor readiness under issue #5",
+    "current_goal": "WP-00 Stage 2: isolate queued durable state mutations and annotation identity",
+    "task_outcome": "Accepted shared session/identity contract for WP01–03",
+    "why_this_task_exists": "Original A08 duplicate ID and queued document switch falsifiers failed; stale command guard passed."
+  },
+  "lineage": {
+    "predecessor_checkpoint": null,
+    "upstream_dependencies": [],
+    "roadmap_admission": {
+      "disposition": "UNKNOWN",
+      "revision": "RM-0007-AP-QUALIFICATION",
+      "basis": [
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6950175879",
+        "No new canonical EP or roadmap package created; existing #6 is broader than this PR."
+      ]
+    }
+  },
+  "parent_issue": {
+    "repository": "reallakshman19/Pdf-Hub",
+    "number": 6,
+    "title": "Phase 8: genuine large-PDF architecture — DocumentSource, OPFS revisions, checkpoint history",
+    "state": "OPEN",
+    "url": "https://github.com/reallakshman19/Pdf-Hub/issues/6",
+    "baseline": null,
+    "current": null,
+    "updates": [
+      {
+        "ref": "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6950175879",
+        "summary": "Owner-authorized scoped foundation recovery; issue remains open."
+      },
+      {
+        "ref": "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+        "summary": "Owner authorized bounded WP00 repair, no merge or downstream release."
+      }
+    ],
+    "disposition": "NO_CHANGE",
+    "relationships": [],
+    "handover_ledger": null
+  },
+  "programme_parent": {
+    "repository": "reallakshman19/Pdf-Hub",
+    "number": 5,
+    "title": "Post-merge execution roadmap: Phase 4 completion to Professional / Personal / Basic readiness",
+    "url": "https://github.com/reallakshman19/Pdf-Hub/issues/5"
+  },
+  "planning": {
+    "state": "CURRENT",
+    "provider_ref": "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6968001169",
+    "revision": 2,
+    "digest": null,
+    "observed_at": "2026-11-18T01:50:07Z",
+    "expected_next_observable": {
+      "statement": "N1/N1S RED→GREEN and preserve prior nine passes, independent delta review.",
+      "evidence": [
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6968001169",
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6967740700"
+      ]
+    }
+  },
+  "task_publications": [
+    {
+      "type": "PLAN_UPDATE",
+      "ref": "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6950175879",
+      "observed_at": "2026-11-17T13:59:05Z",
+      "summary": "Bounded Owner-approved recovery scope, verified material and remaining feature/coordination debt.",
+      "exact_head": "83b182e6f1bebfc9742bad593c9c935519670c9f"
+    },
+    {
+      "type": "IMPLEMENTATION_PLAN",
+      "ref": "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+      "observed_at": "2026-11-18T01:50:07Z",
+      "summary": "WP00 isolation/identity repair; explicit bounded authority",
+      "exact_head": "9f43e4c52557035c0603850d90465bee940e144d"
+    },
+    {
+      "type": "PLAN_UPDATE",
+      "ref": "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6968001169",
+      "observed_at": "2026-11-18T03:19:38Z",
+      "summary": "Owner accepted narrow A08, authorized native N1/N1S correction and S2J investigation",
+      "exact_head": "87de26c7f3d8edcf8d72420829179630d1f9dfdc"
+    }
+  ],
+  "programme_progress": null,
+  "task_acceptance_progress": {
+    "criteria": [
+      {
+        "id": "FND-S2-01",
+        "statement": "Invocation-time document and revision fencing, no cross-session rollback",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-02",
+        "statement": "No newly introduced duplicate annotation identity; valid page anchor",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-03",
+        "statement": "Writer/review queued mutations fail closed; same-session sequential edits preserved",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-04",
+        "statement": "Exact-head regression, compiled Pages smoke, independent review and evidence",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      }
+    ],
+    "summary": {
+      "pass": 0,
+      "partial": 0,
+      "fail": 0,
+      "not_run": 0,
+      "pending": 4,
+      "deferred": 0,
+      "not_applicable": 0,
+      "unknown": 0,
+      "total": 4
+    },
+    "coverage": {
+      "satisfied": 0,
+      "applicable_total": 4,
+      "percent": 0,
+      "basis": "UNWEIGHTED_CRITERIA"
+    }
+  },
+  "verification": {
+    "state": "PENDING",
+    "observations": [
+      {
+        "id": "FND-S2-01",
+        "statement": "Invocation-time document and revision fencing, no cross-session rollback",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-02",
+        "statement": "No newly introduced duplicate annotation identity; valid page anchor",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-03",
+        "statement": "Writer/review queued mutations fail closed; same-session sequential edits preserved",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-04",
+        "statement": "Exact-head regression, compiled Pages smoke, independent review and evidence",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      }
+    ],
+    "failure_origins": {}
+  },
+  "delivery": {
+    "pr": 48,
+    "url": "https://github.com/reallakshman19/Pdf-Hub/pull/48",
+    "lifecycle": "DRAFT",
+    "base": "9f43e4c52557035c0603850d90465bee940e144d",
+    "head": "fe51d5dfb620dbddb045c567334ea50abf1d128c",
+    "mergeability": "UNKNOWN"
+  },
+  "completion": {
+    "overall_state": "PARTIAL",
+    "headline": "Narrow A08 independently accepted; native ownership correction implemented; validation pending",
+    "implementation": "PARTIAL",
+    "verification": "PENDING",
+    "delivery": "DRAFT",
+    "work_issue_acceptance": "PARTIAL",
+    "programme_contribution": "PARTIAL",
+    "provider_issue": "OPEN",
+    "what_done": [
+      "Owner authorized WP00; candidate changes in seven files committed to PR48",
+      "Original A08 RED reproduced at immutable baseline",
+      "Owner accepted bounded A08 and authorized native correction; independent N1/N1S wrong-owner failure reproduced on both prior refs."
+    ],
+    "what_remains": [
+      "Corrected exact-head independent 12-case replay and full regression comparison",
+      "S2J supported API investigation and independent delta review",
+      "Owner acceptance before merge or dependent release"
+    ],
+    "dependencies": [],
+    "owner_decisions": [
+      "Owner authorized implementation only; no merge, deploy or downstream release."
+    ]
+  },
+  "parent_issue_progress": {
+    "checklist": [],
+    "summary": {
+      "complete": 0,
+      "partial": 0,
+      "pending": 0,
+      "blocked": 0,
+      "deferred": 0,
+      "not_applicable": 0,
+      "unknown": 0,
+      "total": 0
+    }
+  },
+  "current_task_progress": {
+    "checklist": [
+      {
+        "id": "FND-S2-01",
+        "statement": "Invocation-time document and revision fencing, no cross-session rollback",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-02",
+        "statement": "No newly introduced duplicate annotation identity; valid page anchor",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-03",
+        "statement": "Writer/review queued mutations fail closed; same-session sequential edits preserved",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      },
+      {
+        "id": "FND-S2-04",
+        "statement": "Exact-head regression, compiled Pages smoke, independent review and evidence",
+        "state": "PENDING",
+        "reason_class": "CURRENT_TASK",
+        "evidence": [
+          "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+          "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+        ]
+      }
+    ],
+    "summary": {
+      "complete": 0,
+      "partial": 0,
+      "pending": 4,
+      "blocked": 0,
+      "deferred": 0,
+      "not_applicable": 0,
+      "unknown": 0,
+      "total": 4
+    }
+  },
+  "offloads": [],
+  "pending_items": [
+    "Corrected exact-head independent 12-case replay and full regression comparison",
+    "S2J supported API investigation and independent delta review",
+    "Owner acceptance before merge or dependent release"
+  ],
+  "known_issues": [
+    "Original full suite 26 failures; no claim full certification",
+    "FNT-001 source not received",
+    "Local ACK unavailable; live sources read through connector",
+    "N1/N1S prior heads confirmed native cross-session wrong-owner commit; corrected candidate unverified.",
+    "S2J direct synthetic rebind fails; normal UI reachability unestablished."
+  ],
+  "improvement_vs_original_issue": {
+    "baseline_digest": null,
+    "items": []
+  },
+  "scope": {
+    "write": [
+      "frontend/src/core/session/store.ts",
+      "frontend/src/core/document-history/durableStateTransaction.ts",
+      "frontend/src/core/annotations/store.ts",
+      "frontend/src/core/writer-v2/writerV2Store.ts",
+      "frontend/src/core/document-history/__tests__/durableStateTransaction.test.ts",
+      "frontend/src/core/annotations/store.durableHistory.test.ts",
+      "frontend/src/core/writer-v2/writerV2Store.durableHistory.test.ts",
+      "relay/GENERATED/tasks/ISSUE-6.snapshot.yaml",
+      "frontend/src/core/session/mutationOwner.ts",
+      "frontend/src/core/commands/bus.ts",
+      "frontend/src/core/commands/dispatch.ts",
+      "frontend/src/core/commands/transaction/documentTransaction.ts",
+      "frontend/src/core/commands/transaction/documentTransaction.history.test.ts",
+      "frontend/src/core/macro/sessionRunner.ts"
+    ],
+    "read": [
+      "frontend/",
+      "relay/",
+      "AGENTS.md"
+    ],
+    "protected": [
+      "Original PDF bytes",
+      "Existing canonical roadmap and checkpoints",
+      "Historical agents/relay/**"
+    ],
+    "prohibited": [
+      "Feature expansion",
+      "Merge/deploy/close #6 without Owner acceptance",
+      "Release dependent Stage 2 before accepted SHA"
+    ]
+  },
+  "inputs": [
+    "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+    "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206",
+    "https://github.com/reallakshman19/Pdf-Hub/pull/48"
+  ],
+  "benchmarks": [],
+  "execution": {
+    "lifecycle": "UNKNOWN",
+    "lease_or_custody": null,
+    "executor": null,
+    "route": "GITHUB",
+    "branch": "fix/alt-wp00-document-isolation"
+  },
+  "material": {
+    "base": "9f43e4c52557035c0603850d90465bee940e144d",
+    "current_head": "fe51d5dfb620dbddb045c567334ea50abf1d128c"
+  },
+  "acceptance": [
+    {
+      "id": "FND-S2-01",
+      "statement": "Invocation-time document and revision fencing, no cross-session rollback",
+      "state": "PENDING",
+      "reason_class": "CURRENT_TASK",
+      "evidence": [
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+        "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+      ]
+    },
+    {
+      "id": "FND-S2-02",
+      "statement": "No newly introduced duplicate annotation identity; valid page anchor",
+      "state": "PENDING",
+      "reason_class": "CURRENT_TASK",
+      "evidence": [
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+        "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+      ]
+    },
+    {
+      "id": "FND-S2-03",
+      "statement": "Writer/review queued mutations fail closed; same-session sequential edits preserved",
+      "state": "PENDING",
+      "reason_class": "CURRENT_TASK",
+      "evidence": [
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+        "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+      ]
+    },
+    {
+      "id": "FND-S2-04",
+      "statement": "Exact-head regression, compiled Pages smoke, independent review and evidence",
+      "state": "PENDING",
+      "reason_class": "CURRENT_TASK",
+      "evidence": [
+        "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+        "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206"
+      ]
+    }
+  ],
+  "controls": {
+    "material_write": "OWNER_AUTHORIZED_BOUNDED",
+    "checkpoint": "NOT_RECORDED",
+    "handover": "PENDING",
+    "pr_ready": "PENDING",
+    "merge": "NOT_AUTHORIZED",
+    "release": "NOT_AUTHORIZED"
+  },
+  "knowledge_state": {
+    "known_true": [
+      "A08 baseline duplicate and queued mutation failures",
+      "Candidate created; CI pending"
+    ],
+    "known_false": [
+      "New WP00 accepted",
+      "Full suite certified",
+      "Local ACK"
+    ],
+    "unknown": [
+      "Exact-head test results",
+      "Owner font source"
+    ],
+    "assumptions": [
+      "Same-revision queued state edits remain valid; positional intent across revision changes fails closed."
+    ]
+  },
+  "negative_knowledge": [
+    "No test suppression or weakening of acceptance gate",
+    "Do not infer full product certification from Pages smoke"
+  ],
+  "next": {
+    "immediate_action": "Execute corrected exact-head independent package and foundation gates; preserve A08 positives.",
+    "next_value_frontier": "Owner acceptance of WP00 then bounded dependent release.",
+    "stop_conditions": [
+      "New test failure",
+      "Unexpected material drift",
+      "No merge or dependent release without approval"
+    ]
+  },
+  "reconstruction_sources": [
+    "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6950175879",
+    "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44079156632",
+    "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44079156563",
+    "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44098038464",
+    "https://github.com/reallakshman19/Pdf-Hub/pull/44",
+    "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6966562546",
+    "https://github.com/reallakshman19/Pdf-Hub/actions/runs/44134898762/job/134221640206",
+    "https://github.com/reallakshman19/Pdf-Hub/pull/48",
+    "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6968001169",
+    "https://github.com/reallakshman19/Pdf-Hub/issues/6#issuecomment-6967740700"
+  ]
+}

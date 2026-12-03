@@ -1,0 +1,128 @@
+import { useAnnotationStore } from '@/core/annotations/store';
+import { useCalloutStore } from '@/core/callout/store';
+import type { MacroMutableState, SideEffect } from './registry';
+import type { MacroPageLineageEntry } from './pageLineage';
+
+export interface MacroTransactionSnapshot {
+  workingBytes: Uint8Array;
+  pageCount: number;
+  selectedPages: number[];
+  currentPage?: number;
+  pageLineage?: MacroPageLineageEntry[];
+  lineageOrdinal?: number;
+  outputFiles: { name: string; bytes: Uint8Array }[];
+  annotations: ReturnType<typeof useAnnotationStore.getState>['annotations'];
+  writerElements: ReturnType<typeof useCalloutStore.getState>['elements'];
+}
+
+export function beginMacroTransaction(
+  state: MacroMutableState,
+): MacroTransactionSnapshot {
+  return {
+    workingBytes: new Uint8Array(state.workingBytes),
+    pageCount: state.pageCount,
+    selectedPages: [...state.selectedPages],
+    currentPage: state.currentPage,
+    pageLineage: state.pageLineage?.map((entry) => ({ ...entry })),
+    lineageOrdinal: state.lineageOrdinal,
+    outputFiles: state.outputFiles.map((file) => ({
+      name: file.name,
+      bytes: new Uint8Array(file.bytes),
+    })),
+    annotations: useAnnotationStore.getState().annotations.map((annotation) => ({
+      ...annotation,
+      rect: { ...annotation.rect },
+      data: { ...annotation.data },
+    })),
+    writerElements: useCalloutStore.getState().elements.map((element) => ({
+      ...element,
+      styles: { ...(element.styles ?? {}) },
+      style: { ...(element.style ?? element.styles ?? {}) },
+    })),
+  };
+}
+
+export function rollbackMacroTransaction(
+  state: MacroMutableState,
+  snapshot: MacroTransactionSnapshot,
+): void {
+  state.workingBytes = new Uint8Array(snapshot.workingBytes);
+  state.pageCount = snapshot.pageCount;
+  state.selectedPages = [...snapshot.selectedPages];
+  state.currentPage = snapshot.currentPage;
+  state.pageLineage = snapshot.pageLineage?.map((entry) => ({ ...entry }));
+  state.lineageOrdinal = snapshot.lineageOrdinal;
+  state.outputFiles = snapshot.outputFiles.map((file) => ({
+    name: file.name,
+    bytes: new Uint8Array(file.bytes),
+  }));
+
+  useAnnotationStore.setState({
+    annotations: snapshot.annotations,
+    selectedAnnotationIds: [],
+    activeAnnotationId: null,
+  });
+
+  useCalloutStore.setState({
+    elements: snapshot.writerElements,
+    selectedIds: [],
+    activeId: null,
+    activeTool: 'select',
+  });
+}
+
+export function applyMacroSideEffects(
+  sideEffects: SideEffect[],
+  state: MacroMutableState,
+): void {
+  for (const effect of sideEffects) {
+    if (effect.type === 'bytes_updated') {
+      state.workingBytes = effect.bytes;
+      continue;
+    }
+
+    if (effect.type === 'page_count_changed') {
+      state.pageCount = effect.newCount;
+      state.selectedPages = state.selectedPages.filter(
+        (page) => page >= 1 && page <= effect.newCount,
+      );
+      continue;
+    }
+
+    if (effect.type === 'output_file') {
+      state.outputFiles.push({
+        name: effect.name,
+        bytes: effect.bytes,
+      });
+      continue;
+    }
+
+    if (effect.type === 'selection_changed') {
+      state.selectedPages = effect.selectedPages;
+      continue;
+    }
+
+    if (effect.type === 'current_page_changed') {
+      state.currentPage = effect.currentPage;
+      continue;
+    }
+
+    if (effect.type === 'log') {
+      state.logs.push(effect.message);
+    }
+  }
+}
+
+export function buildMacroRollbackMessage(
+  ctx: { fileName: string },
+  stepIndex: number,
+  op: string,
+  message?: string,
+): string {
+  return [
+    `Macro rolled back for ${ctx.fileName}`,
+    `at step ${stepIndex + 1}`,
+    `(${op})`,
+    message ? `: ${message}` : '',
+  ].join(' ');
+}

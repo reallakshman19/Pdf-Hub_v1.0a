@@ -1,0 +1,817 @@
+import {
+  AnnotationMode,
+  getDocument,
+  GlobalWorkerOptions,
+  OPS,
+} from 'pdfjs-dist';
+import { maskOutsidePaintedImages, readPaintedImageBoxes } from './ocrMixedRasterMask';
+import type {
+  OcrAffineTransform,
+  OcrDiagnostic,
+  OcrPageResult,
+} from './types';
+import { raceWithAbort, throwIfAborted } from '../cancellation/operationCancellation';
+import {
+  cloneOcrAffineTransform,
+  extractScaleOneViewportTransform,
+  projectRectWithAffineTransform,
+} from './ocrViewportGeometry';
+import type {
+  OcrEnginePageInput,
+} from './engines/ocrEngineContract';
+import type {
+  PdfRect,
+} from '../writer-v2/types';
+import {
+  convertTextContentToOcrPageResult,
+  type PdfNativeTextItem,
+} from './ocrPdfSourceBridge';
+import {
+  preprocessOcrImageData,
+  type OcrPreprocessingOptions,
+} from './preprocessing/ocrImagePreprocessor';
+
+export type PdfRasterImageMimeType =
+  | 'image/png'
+  | 'image/jpeg'
+  | 'image/webp';
+
+export interface PdfRasterizerViewport {
+  width: number;
+  height: number;
+  transform?: readonly number[];
+  convertToPdfPoint?: (x: number, y: number) => number[];
+}
+
+export interface PdfRasterizerRenderTask {
+  promise: Promise<void>;
+  cancel?: () => void;
+}
+
+export interface PdfRasterizerPageLike {
+  pageNumber: number;
+  /** PDF.js source user-space bounds, including CropBox offsets. */
+  view?: number[];
+  getViewport: (input: { scale: number }) => PdfRasterizerViewport;
+  render: (input: {
+    canvas: unknown;
+    canvasContext: unknown;
+    viewport: PdfRasterizerViewport;
+    recordImages?: boolean;
+    annotationMode?: number;
+    transform?: [number, number, number, number, number, number];
+  }) => PdfRasterizerRenderTask;
+  readonly imageCoordinates?: unknown;
+  getTextContent?: (options?: { disableNormalization?: boolean }) => Promise<{
+    items: unknown[];
+    styles?: Record<string, unknown>;
+  }>;
+  getOperatorList?: () => Promise<{ fnArray: number[]; argsArray?: unknown[] }>;
+}
+
+export interface PdfRasterizerDocumentLike {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<PdfRasterizerPageLike>;
+  destroy?: () => Promise<void>;
+}
+
+export interface PdfRasterCanvasHandle {
+  canvas: unknown;
+  context: unknown;
+  width: number;
+  height: number;
+  toBytes: (
+    mimeType: PdfRasterImageMimeType,
+    quality?: number,
+  ) => Promise<Uint8Array>;
+  maskOutsideImages?: (boxes: readonly PdfRect[]) => void;
+  dispose?: () => void;
+}
+
+export interface PdfRasterCanvasFactory {
+  createCanvas: (
+    width: number,
+    height: number,
+  ) => PdfRasterCanvasHandle;
+}
+
+export interface PdfPageRasterizerOptions {
+  scale?: number;
+  maxCanvasPixels?: number;
+  mimeType?: PdfRasterImageMimeType;
+  quality?: number;
+  canvasFactory?: PdfRasterCanvasFactory;
+  preprocessing?: OcrPreprocessingOptions;
+  signal?: AbortSignal;
+  forceOcr?: boolean;
+  /** For source-only region review, omit PDF annotation appearances. */
+  suppressAnnotations?: boolean;
+  /** Full-document OCR can consume verified native text without a raster. */
+  skipNativePageRaster?: boolean;
+}
+
+export interface RasterizePdfPageInput extends PdfPageRasterizerOptions {
+  pdfBytes?: Uint8Array;
+  document?: PdfRasterizerDocumentLike;
+  pageIndex: number;
+  region?: PdfRect;
+}
+
+export interface RasterizePdfPagesInput extends PdfPageRasterizerOptions {
+  pdfBytes?: Uint8Array;
+  document?: PdfRasterizerDocumentLike;
+  pageIndexes: number[];
+}
+
+export interface RasterizedPdfPage {
+  pageIndex: number;
+  pageNumber: number;
+  imageBytes: Uint8Array;
+  width: number;
+  height: number;
+  rasterWidth: number;
+  rasterHeight: number;
+  scale: number;
+  region?: PdfRect;
+  pixelToPdfTransform?: OcrAffineTransform;
+  viewportTransform?: OcrAffineTransform;
+  embeddedTextLength?: number;
+  nativePageResult?: OcrPageResult;
+  isBlank?: boolean;
+  diagnostics: OcrDiagnostic[];
+}
+
+export interface RasterizePdfPagesResult {
+  pages: RasterizedPdfPage[];
+  diagnostics: OcrDiagnostic[];
+}
+
+export interface PdfPageRasterizerWorkerOptions {
+  workerSrc: string;
+}
+
+let workerConfigured = false;
+
+export function configurePdfPageRasterizerWorker(
+  options: PdfPageRasterizerWorkerOptions,
+): void {
+  if (workerConfigured) return;
+
+  GlobalWorkerOptions.workerSrc = options.workerSrc;
+  workerConfigured = true;
+}
+
+export async function loadPdfDocumentForOcrRasterizer(
+  pdfBytes: Uint8Array,
+): Promise<PdfRasterizerDocumentLike> {
+  const data = new Uint8Array(pdfBytes);
+  const task = getDocument({ data });
+  return task.promise as unknown as Promise<PdfRasterizerDocumentLike>;
+}
+
+export async function rasterizePdfPageForOcr(
+  input: RasterizePdfPageInput,
+): Promise<RasterizedPdfPage> {
+  throwIfAborted(input.signal, 'begin OCR page rasterization');
+  const ownsDocument = !input.document;
+  const document = await raceWithAbort(
+    resolvePdfRasterizerDocument(input),
+    input.signal,
+    'load document for OCR rasterization',
+  );
+  const pageNumber = input.pageIndex + 1;
+
+  try {
+    if (pageNumber < 1 || pageNumber > document.numPages) {
+      return {
+        pageIndex: input.pageIndex,
+        pageNumber,
+        imageBytes: new Uint8Array(),
+        width: 0,
+        height: 0,
+        rasterWidth: 0,
+        rasterHeight: 0,
+        scale: input.scale ?? 2,
+        region: input.region,
+        diagnostics: [
+          {
+            level: 'error',
+            code: 'INVALID_OCR_RESULT',
+            pageIndex: input.pageIndex,
+            message: `PDF pageIndex ${input.pageIndex} is outside document page range.`,
+          },
+        ],
+      };
+    }
+
+    const page = await raceWithAbort(
+      document.getPage(pageNumber),
+      input.signal,
+      'load selected OCR page',
+    );
+    const baseViewport = page.getViewport({ scale: 1 });
+    const viewportTransform = extractScaleOneViewportTransform(baseViewport);
+    const requestedScale = input.scale ?? 2;
+    const diagnostics: OcrDiagnostic[] = [];
+    let embeddedTextLength = 0;
+    let nativePageResult: OcrPageResult | undefined;
+    let isBlank = false;
+    let expectedImages = 0;
+
+    try {
+      if (!input.region && !input.forceOcr && page.getTextContent && page.getOperatorList) {
+        const textContent = await raceWithAbort(page.getTextContent(), input.signal, 'read native PDF text');
+        const items = Array.isArray(textContent.items) ? textContent.items : [];
+        const nativeTextLength = items.reduce(
+          (acc: number, item: unknown) =>
+            acc + (typeof (item as { str?: unknown })?.str === 'string' ? (item as { str: string }).str.trim().length : 0),
+          0,
+        );
+        const operators = await raceWithAbort(page.getOperatorList(), input.signal, 'inspect PDF page operators');
+        if (nativeTextLength > 0 && operators) {
+          embeddedTextLength = nativeTextLength;
+          nativePageResult = convertTextContentToOcrPageResult({
+            pageIndex: input.pageIndex,
+            width: baseViewport.width,
+            height: baseViewport.height,
+            viewportTransform,
+            items: items as PdfNativeTextItem[],
+          });
+          if (!nativePageResult.words?.length) {
+            nativePageResult = undefined;
+          } else if (containsRasterImage(operators.fnArray)) {
+            nativePageResult = { ...nativePageResult, pageType: 'mixed' };
+            // PDF.js records ordinary image footprints; masks and optimized
+            // repeated/grouped images are not safe to assume all recorded.
+            const imageOps = operators.fnArray.filter(isRasterImageOperator);
+            expectedImages = !operators.fnArray.includes(OPS.beginGroup)
+              && imageOps.every((op) => op === OPS.paintImageXObject || op === OPS.paintInlineImageXObject)
+              && imageOps.length <= 64 ? imageOps.length : 0;
+          }
+        } else if (nativeTextLength === 0 && operators && !containsVisiblePageOperators(operators.fnArray)) {
+          isBlank = true;
+          diagnostics.push({
+            level: 'info',
+            code: 'PAGE_KNOWN_BLANK',
+            pageIndex: input.pageIndex,
+            message: 'PDF page has no text, vector, or image content.',
+          });
+        }
+      }
+    } catch {
+      throwIfAborted(input.signal, 'inspect native OCR page content');
+      // Non-fatal if native text extraction is unavailable
+    }
+
+    if (input.skipNativePageRaster && !input.region && !input.forceOcr && nativePageResult?.pageType === 'bornDigital') {
+      const skipped: OcrDiagnostic = {
+        level: 'info',
+        code: 'OCR_NATIVE_RASTER_SKIPPED',
+        pageIndex: input.pageIndex,
+        message: 'Used the original PDF text without rendering this page for OCR.',
+      };
+      return {
+        pageIndex: input.pageIndex,
+        pageNumber,
+        imageBytes: new Uint8Array(),
+        width: baseViewport.width,
+        height: baseViewport.height,
+        rasterWidth: 0,
+        rasterHeight: 0,
+        scale: requestedScale,
+        ...(viewportTransform ? { viewportTransform } : {}),
+        embeddedTextLength,
+        nativePageResult: {
+          ...nativePageResult,
+          diagnostics: [...(nativePageResult.diagnostics ?? []), skipped],
+        },
+        diagnostics: [...diagnostics, skipped],
+      };
+    }
+
+    const maxCanvasPixels = input.maxCanvasPixels ?? 16_000_000;
+    // Region selections are in unrotated PDF user space including CropBox offsets.
+    const pdfBounds = page.view?.length === 4
+      ? {
+          x: page.view[0],
+          y: page.view[1],
+          width: page.view[2] - page.view[0],
+          height: page.view[3] - page.view[1],
+        }
+      : { x: 0, y: 0, width: baseViewport.width, height: baseViewport.height };
+    const regionPlan = input.region
+      ? createRegionRasterPlan({ region: input.region, pdfBounds, viewportTransform, requestedScale, maxCanvasPixels })
+      : undefined;
+    const scale = regionPlan?.scale ?? clampScaleForMaxPixels({
+      width: baseViewport.width,
+      height: baseViewport.height,
+      requestedScale,
+      maxCanvasPixels,
+    });
+    const viewport = page.getViewport({ scale });
+    const canvasFactory = input.canvasFactory ?? createBrowserPdfRasterCanvasFactory({
+      preprocessing: input.preprocessing,
+    });
+    const canvas = canvasFactory.createCanvas(
+      regionPlan?.width ?? Math.max(1, Math.floor(viewport.width)),
+      regionPlan?.height ?? Math.max(1, Math.floor(viewport.height)),
+    );
+
+    try {
+      const renderTask = page.render({
+        canvas: canvas.canvas,
+        canvasContext: canvas.context,
+        viewport,
+        ...(expectedImages ? { recordImages: true } : {}),
+        ...(input.suppressAnnotations ? { annotationMode: AnnotationMode.DISABLE } : {}),
+        ...(regionPlan ? { transform: regionPlan.renderTransform } : {}),
+      });
+
+      await raceWithAbort(
+        renderTask.promise,
+        input.signal,
+        'render selected OCR region',
+        () => { renderTask.cancel?.(); },
+      );
+
+      if (nativePageResult?.pageType === 'mixed') {
+        const boxes = readPaintedImageBoxes(page.imageCoordinates, expectedImages, canvas.width, canvas.height);
+        const regionMaskApplied = Boolean(boxes && canvas.maskOutsideImages);
+        if (boxes) canvas.maskOutsideImages?.(boxes);
+        nativePageResult = {
+          ...nativePageResult,
+          diagnostics: [
+            ...(nativePageResult.diagnostics ?? []),
+            {
+              level: regionMaskApplied ? 'info' : 'warning',
+              code: regionMaskApplied ? 'OCR_MIXED_IMAGE_REGIONS' : 'OCR_MIXED_FULL_PAGE_FALLBACK',
+              message: regionMaskApplied
+                ? 'Original PDF text was retained; OCR was limited to verified image regions.'
+                : 'Image boundaries could not be verified. Whole-page OCR was used with native-text reconciliation.',
+              pageIndex: input.pageIndex,
+            },
+          ],
+        };
+      }
+
+      const mimeType = input.mimeType ?? 'image/png';
+      const quality = input.quality ?? 0.92;
+
+      const imageBytes = await raceWithAbort(
+        canvas.toBytes(mimeType, quality),
+        input.signal,
+        'encode selected OCR raster',
+      );
+      throwIfAborted(input.signal, 'publish selected OCR raster');
+      const pixelToPdfTransform = regionPlan?.pixelToPdfTransform ?? derivePagePixelToPdfTransform({
+        viewport,
+        rasterWidth: canvas.width,
+        rasterHeight: canvas.height,
+        pdfBounds,
+      });
+
+      if (input.region) {
+        diagnostics.push({
+          level: 'info',
+          code: 'OCR_REGION_RASTERIZED',
+          pageIndex: input.pageIndex,
+          message: `PDF selection rendered directly at ${canvas.width} × ${canvas.height} pixels for OCR.`,
+        });
+      }
+
+      return {
+        pageIndex: input.pageIndex,
+        pageNumber,
+        imageBytes,
+        width: input.region?.width ?? baseViewport.width,
+        height: input.region?.height ?? baseViewport.height,
+        rasterWidth: canvas.width,
+        rasterHeight: canvas.height,
+        scale,
+        region: input.region,
+        pixelToPdfTransform,
+        ...(viewportTransform ? { viewportTransform } : {}),
+        embeddedTextLength,
+        nativePageResult,
+        ...(isBlank ? { isBlank } : {}),
+        diagnostics,
+      };
+    } finally {
+      canvas.dispose?.();
+    }
+  } finally {
+    if (ownsDocument) {
+      await document.destroy?.().catch(() => undefined);
+    }
+  }
+}
+
+export async function rasterizePdfPagesForOcr(
+  input: RasterizePdfPagesInput,
+): Promise<RasterizePdfPagesResult> {
+  throwIfAborted(input.signal, 'begin OCR pages rasterization');
+  const ownsDocument = !input.document;
+  const document = await raceWithAbort(
+    resolvePdfRasterizerDocument(input),
+    input.signal,
+    'load document for OCR batch rasterization',
+  );
+  const pages: RasterizedPdfPage[] = [];
+
+  try {
+    for (const pageIndex of normalizePageIndexes(input.pageIndexes)) {
+      throwIfAborted(input.signal, 'rasterize next OCR page');
+      pages.push(
+        await rasterizePdfPageForOcr({
+          document,
+          pageIndex,
+          scale: input.scale,
+          maxCanvasPixels: input.maxCanvasPixels,
+          mimeType: input.mimeType,
+          quality: input.quality,
+          canvasFactory: input.canvasFactory,
+          preprocessing: input.preprocessing,
+          forceOcr: input.forceOcr,
+          skipNativePageRaster: input.skipNativePageRaster,
+          signal: input.signal,
+        }),
+      );
+    }
+
+    return {
+      pages,
+      diagnostics: pages.flatMap((page) => page.diagnostics),
+    };
+  } finally {
+    if (ownsDocument) {
+      await document.destroy?.().catch(() => undefined);
+    }
+  }
+}
+
+export function rasterizedPdfPageToOcrEnginePageInput(
+  page: RasterizedPdfPage,
+): OcrEnginePageInput {
+  const viewportTransform = cloneOcrAffineTransform(page.viewportTransform);
+  return {
+    pageIndex: page.pageIndex,
+    imageBytes: page.imageBytes,
+    width: page.width,
+    height: page.height,
+    region: page.region,
+    rasterWidth: page.rasterWidth,
+    rasterHeight: page.rasterHeight,
+    pixelToPdfTransform: page.pixelToPdfTransform,
+    ...(viewportTransform ? { viewportTransform } : {}),
+    embeddedTextLength: page.embeddedTextLength,
+    nativePageResult: page.nativePageResult,
+    ...(page.isBlank ? { isBlank: true } : {}),
+  };
+}
+
+function containsVisiblePageOperators(operators: number[]): boolean {
+  if (containsRasterImage(operators)) {
+    return true;
+  }
+  const visibleOps = new Set<number>([
+    OPS.showText,
+    OPS.showSpacedText,
+    OPS.nextLineShowText,
+    OPS.nextLineSetSpacingShowText,
+    OPS.stroke,
+    OPS.closeStroke,
+    OPS.fill,
+    OPS.eoFill,
+    OPS.fillStroke,
+    OPS.eoFillStroke,
+    OPS.closeFillStroke,
+    OPS.closeEOFillStroke,
+    OPS.shadingFill,
+    OPS.paintFormXObjectBegin,
+  ]);
+  return operators.some((op) => visibleOps.has(op));
+}
+
+const rasterImageOperators = new Set([
+    OPS.paintImageMaskXObject,
+    OPS.paintImageMaskXObjectGroup,
+    OPS.paintImageXObject,
+    OPS.paintInlineImageXObject,
+    OPS.paintInlineImageXObjectGroup,
+    OPS.paintImageXObjectRepeat,
+    OPS.paintImageMaskXObjectRepeat,
+    OPS.paintSolidColorImageMask,
+  ]);
+
+function isRasterImageOperator(op: number): boolean {
+  return rasterImageOperators.has(op);
+}
+
+export function containsRasterImage(operators: number[]): boolean {
+  return operators.some(isRasterImageOperator);
+}
+
+export function rasterizedPdfPagesToOcrEnginePageInputs(
+  pages: RasterizedPdfPage[],
+): OcrEnginePageInput[] {
+  return pages.map((page) =>
+    rasterizedPdfPageToOcrEnginePageInput(page),
+  );
+}
+
+function createOcrRasterSurface(width: number, height: number) {
+  // Use the same canvas backend on the main thread and in a worker when available.
+  if (typeof OffscreenCanvas !== 'undefined') {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (context) return { canvas, context };
+  }
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    if (context) return { canvas, context };
+  }
+  throw new Error('2D canvas context is unavailable for OCR rasterization.');
+}
+
+export function createBrowserPdfRasterCanvasFactory(
+  options: { preprocessing?: OcrPreprocessingOptions } = {},
+): PdfRasterCanvasFactory {
+  return {
+    createCanvas(width, height) {
+      const { canvas, context } = createOcrRasterSurface(width, height);
+
+      return {
+        canvas,
+        context,
+        width,
+        height,
+        maskOutsideImages: (boxes) => maskOutsidePaintedImages(context, width, height, boxes),
+        toBytes: async (mimeType, quality) => {
+          if (options.preprocessing && options.preprocessing.mode !== 'none' && 'getImageData' in context) {
+            const imgData = context.getImageData(0, 0, width, height);
+            preprocessOcrImageData(imgData, options.preprocessing);
+            context.putImageData(imgData, 0, 0);
+          }
+          return canvasToBytes(canvas, mimeType, quality);
+        },
+      };
+    },
+  };
+}
+
+export function createMemoryPdfRasterCanvasFactory(): PdfRasterCanvasFactory {
+  return {
+    createCanvas(width, height) {
+      const bytes = createSyntheticRasterBytes(width, height);
+
+      return {
+        canvas: {
+          width,
+          height,
+        },
+        context: {},
+        width,
+        height,
+        async toBytes() {
+          return bytes;
+        },
+      };
+    },
+  };
+}
+
+function createSyntheticRasterBytes(
+  width: number,
+  height: number,
+): Uint8Array {
+  const header = `PDFHUB_RASTER:${Math.floor(width)}x${Math.floor(height)}:`;
+  const encoder = new TextEncoder();
+  return encoder.encode(header);
+}
+
+async function resolvePdfRasterizerDocument(input: {
+  pdfBytes?: Uint8Array;
+  document?: PdfRasterizerDocumentLike;
+}): Promise<PdfRasterizerDocumentLike> {
+  if (input.document) {
+    return input.document;
+  }
+
+  if (!input.pdfBytes) {
+    throw new Error('Either pdfBytes or document must be supplied for OCR rasterization.');
+  }
+
+  return loadPdfDocumentForOcrRasterizer(input.pdfBytes);
+}
+
+function normalizePageIndexes(
+  pageIndexes: number[],
+): number[] {
+  return [...new Set(
+    pageIndexes
+      .filter((pageIndex) => Number.isInteger(pageIndex) && pageIndex >= 0),
+  )].sort((a, b) => a - b);
+}
+
+function clampScaleForMaxPixels(input: {
+  width: number;
+  height: number;
+  requestedScale: number;
+  maxCanvasPixels: number;
+}): number {
+  const basePixels = Math.max(1, input.width * input.height);
+  const requestedPixels = basePixels * input.requestedScale * input.requestedScale;
+
+  if (requestedPixels <= input.maxCanvasPixels) {
+    return input.requestedScale;
+  }
+
+  return Math.max(
+    0.25,
+    Math.sqrt(input.maxCanvasPixels / basePixels),
+  );
+}
+
+const MAX_REGION_CANVAS_SIDE = 8192;
+
+function createRegionRasterPlan(input: {
+  region: PdfRect;
+  pdfBounds: PdfRect;
+  viewportTransform?: OcrAffineTransform;
+  requestedScale: number;
+  maxCanvasPixels: number;
+}): {
+  width: number;
+  height: number;
+  scale: number;
+  renderTransform: [number, number, number, number, number, number];
+  pixelToPdfTransform: OcrAffineTransform;
+} {
+  const { region, pdfBounds } = input;
+  if (
+    ![region.x, region.y, region.width, region.height].every(Number.isFinite)
+    || region.width <= 0 || region.height <= 0
+    || region.x < pdfBounds.x || region.y < pdfBounds.y
+    || region.x + region.width > pdfBounds.x + pdfBounds.width
+    || region.y + region.height > pdfBounds.y + pdfBounds.height
+  ) {
+    throw new Error('OCR raster region is outside PDF page bounds.');
+  }
+
+  // Real PDF.js always provides this transform. Synthetic adapters can use the
+  // identity-scale, unrotated, top-origin fallback for their test surfaces.
+  const basis = input.viewportTransform ?? [1, 0, 0, -1, -pdfBounds.x, pdfBounds.y + pdfBounds.height];
+  const crop = projectRectWithAffineTransform(region, basis);
+  const budget = Math.floor(input.maxCanvasPixels);
+  if (!Number.isFinite(budget) || budget < 1 || !Number.isFinite(input.requestedScale) || input.requestedScale <= 0
+      || !Number.isFinite(crop.width * crop.height) || crop.width <= 0 || crop.height <= 0) {
+    throw new Error('Invalid OCR region raster dimensions or pixel budget.');
+  }
+
+  // Constrain both pixel area and side length before allocating a canvas.
+  // The side bound also protects minimum-one-pixel rounding for thin strips.
+  const side = Math.min(MAX_REGION_CANVAS_SIDE, budget);
+  const scale = Math.min(
+    input.requestedScale,
+    Math.sqrt(budget / (crop.width * crop.height)),
+    side / Math.max(crop.width, crop.height),
+  );
+  const width = Math.max(1, Math.floor(crop.width * scale));
+  const height = Math.max(1, Math.floor(crop.height * scale));
+  const pxPerViewportX = width / crop.width;
+  const pxPerViewportY = height / crop.height;
+
+  // PDF.js applies the extra transform before its viewport transform. Fit the
+  // fractional selection exactly into integer canvas dimensions without
+  // sampling or painting the rest of the sheet onto a giant output canvas.
+  const renderTransform: [number, number, number, number, number, number] = [
+    pxPerViewportX / scale, 0, 0, pxPerViewportY / scale,
+    -crop.x * pxPerViewportX, -crop.y * pxPerViewportY,
+  ];
+  const [a, b, c, d, e, f] = basis;
+  const determinant = a * d - b * c;
+  if (!Number.isFinite(determinant) || determinant === 0) {
+    throw new Error('Cannot invert the PDF viewport for OCR Area.');
+  }
+  const left = crop.x - e;
+  const top = crop.y - f;
+  return {
+    width,
+    height,
+    scale,
+    renderTransform,
+    pixelToPdfTransform: [
+      d / determinant / pxPerViewportX,
+      -b / determinant / pxPerViewportX,
+      -c / determinant / pxPerViewportY,
+      a / determinant / pxPerViewportY,
+      (d * left - c * top) / determinant,
+      (-b * left + a * top) / determinant,
+    ],
+  };
+}
+
+function derivePagePixelToPdfTransform(input: {
+  viewport: PdfRasterizerViewport;
+  rasterWidth: number;
+  rasterHeight: number;
+  pdfBounds: PdfRect;
+}): OcrAffineTransform {
+  const { viewport, rasterWidth, rasterHeight, pdfBounds } = input;
+  const pdfAt = (x: number, y: number): number[] => viewport.convertToPdfPoint?.(
+    x * viewport.width / rasterWidth,
+    y * viewport.height / rasterHeight,
+  ) ?? [
+    pdfBounds.x + x * pdfBounds.width / rasterWidth,
+    pdfBounds.y + pdfBounds.height - y * pdfBounds.height / rasterHeight,
+  ];
+  const origin = pdfAt(0, 0);
+  const xUnit = pdfAt(1, 0);
+  const yUnit = pdfAt(0, 1);
+  return [
+    xUnit[0] - origin[0], xUnit[1] - origin[1],
+    yUnit[0] - origin[0], yUnit[1] - origin[1],
+    origin[0], origin[1],
+  ];
+}
+
+async function canvasToBytes(
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  mimeType: PdfRasterImageMimeType,
+  quality?: number,
+): Promise<Uint8Array> {
+  if ('convertToBlob' in canvas && typeof canvas.convertToBlob === 'function') {
+    const blob = await canvas.convertToBlob({ type: mimeType, quality });
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  if ('toBlob' in canvas && typeof canvas.toBlob === 'function') {
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (value) => {
+          if (value) resolve(value);
+          else reject(new Error('Canvas toBlob returned null.'));
+        },
+        mimeType,
+        quality,
+      );
+    });
+
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+
+  if ('toDataURL' in canvas && typeof canvas.toDataURL === 'function') {
+    const dataUrl = canvas.toDataURL(mimeType, quality);
+    return dataUrlToBytes(dataUrl);
+  }
+
+  throw new Error('Canvas cannot be converted to bytes in this runtime.');
+}
+
+function dataUrlToBytes(
+  dataUrl: string,
+): Uint8Array {
+  const [, base64 = ''] = dataUrl.split(',');
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  return bytes;
+}
+
+/**
+ * Calculates the optimal adaptive scale targeting 300 DPI (~4.1667 user-space scale)
+ * or higher for small region crops, safely clamped by maxCanvasPixels.
+ */
+export function calculateAdaptiveOcrScale(input: {
+  width: number;
+  height: number;
+  targetDpi?: number;
+  requestedScale?: number;
+  maxCanvasPixels?: number;
+  isRegionCrop?: boolean;
+}): number {
+  const targetDpi = input.targetDpi ?? 300;
+  const standardScale = targetDpi / 72;
+  let baseScale = input.requestedScale ?? standardScale;
+
+  if (input.isRegionCrop) {
+    if (input.height > 0 && input.height < 60) {
+      const minTextScale = 180 / input.height;
+      baseScale = Math.max(baseScale, minTextScale);
+    }
+  }
+
+  return clampScaleForMaxPixels({
+    width: input.width,
+    height: input.height,
+    requestedScale: baseScale,
+    maxCanvasPixels: input.maxCanvasPixels ?? 16_000_000,
+  });
+}

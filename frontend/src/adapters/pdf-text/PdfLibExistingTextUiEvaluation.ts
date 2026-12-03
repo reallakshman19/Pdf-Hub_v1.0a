@@ -1,0 +1,295 @@
+import { isRotatedNativePrefixIntent } from '@/core/existing-text/rotatedTextGeometry';
+import {
+  createExistingTextEditIntent,
+} from '@/core/existing-text/model';
+import { isOperationCancelledError, raceWithAbort, throwIfAborted } from '@/core/cancellation/operationCancellation';
+import { matchExistingTextSpanToContentStream } from '@/core/existing-text/provenanceMatcher';
+import type {
+  ExistingTextReconstructedOverlayEvidence,
+  ExistingTextNativeFitDiagnostic,
+} from '@/core/existing-text/fitTypes';
+import type {
+  ExistingTextContentStreamReadResult,
+  ExistingTextProvenanceMatchResult,
+  ExistingTextSimpleTextOperator,
+} from '@/core/existing-text/provenanceTypes';
+import type {
+  ExistingTextEditIntent,
+  ExistingTextRegionConstraint,
+  ExistingTextRegionPreview,
+  ExistingTextSpan,
+  ExistingTextStyleOverride,
+} from '@/core/existing-text/types';
+import type { PdfFontMetadata } from '@/core/pdf-fonts';
+import { pdfLib } from '@/core/pdf/lazyPdfLib';
+import { readExistingTextPageContentStreamsFromDocument } from './PdfLibExistingTextContentStreams';
+import { prepareExistingTextRegionReflow } from './PdfLibExistingTextRegionReflow';
+import { analyzeExistingTextPageEdit } from './PdfLibExistingTextVisualClearance';
+import {
+  resolveBestMatchingStandard14Font,
+} from './PdfLibExistingTextFont';
+
+export type ExistingTextUiCapability =
+  | {
+      status: 'reflow-proved';
+      intent: ExistingTextEditIntent;
+      provenance: ExistingTextSimpleTextOperator;
+      preview: ExistingTextRegionPreview;
+      nativeFit?: never;
+      fontMetadata?: PdfFontMetadata | null;
+    }
+  | {
+      status: 'native';
+      intent: ExistingTextEditIntent;
+      provenance:
+        ExistingTextSimpleTextOperator;
+      nativeFit:
+        ExistingTextNativeFitDiagnostic
+        & { status: 'fits' };
+      fontMetadata?: PdfFontMetadata | null;
+    }
+  | {
+      status:
+        'fallback-proved';
+      intent: ExistingTextEditIntent;
+      provenance:
+        ExistingTextSimpleTextOperator;
+      nativeFit?:
+        ExistingTextNativeFitDiagnostic;
+      evidence:
+        ExistingTextReconstructedOverlayEvidence;
+      fontMetadata?: PdfFontMetadata | null;
+      fallbackReason?:
+        | 'VISUAL_OVERFLOW'
+        | 'SUBSET_GLYPH_SUBSTITUTION'
+        | 'STYLE_OVERRIDE'
+        | 'ROTATED_TEXT';
+      substituteFontName?: string;
+    }
+  | {
+      status: 'unavailable';
+      reasons: string[];
+      intent?: ExistingTextEditIntent;
+      provenance?:
+        ExistingTextSimpleTextOperator;
+      nativeFit?:
+        ExistingTextNativeFitDiagnostic;
+      fontMetadata?: PdfFontMetadata | null;
+    };
+
+export interface ExistingTextUiEvaluationInput {
+  pdfBytes: Uint8Array;
+  currentRevisionId: string;
+  span: ExistingTextSpan;
+  replacementText: string;
+  styleOverride?: ExistingTextStyleOverride;
+  regionReflow?: ExistingTextRegionConstraint;
+  signal?: AbortSignal;
+}
+
+interface PreparedDocument {
+  document: import('pdf-lib').PDFDocument;
+  lib: Awaited<ReturnType<typeof pdfLib>>;
+  page?: {
+    content: ExistingTextContentStreamReadResult;
+    lastMatch?: { spanKey: string; result: ExistingTextProvenanceMatchResult };
+  };
+}
+
+// The UI reuses the decoded page and the last source match on that page.
+// Commands verify the source in their own mutation session before writing.
+const preparedDocuments = new WeakMap<Uint8Array, {
+  revisionId: string;
+  prepared: Promise<PreparedDocument>;
+}>();
+
+async function openDocument(bytes: Uint8Array): Promise<PreparedDocument> {
+  const lib = await pdfLib();
+  const document = await lib.PDFDocument.load(bytes, {
+    throwOnInvalidObject: false,
+    updateMetadata: false,
+  });
+  return { document, lib };
+}
+
+async function prepareDocument(input: ExistingTextUiEvaluationInput): Promise<PreparedDocument> {
+  let current = preparedDocuments.get(input.pdfBytes);
+  if (current?.revisionId !== input.currentRevisionId) {
+    current = { revisionId: input.currentRevisionId, prepared: openDocument(input.pdfBytes) };
+    preparedDocuments.set(input.pdfBytes, current);
+    const cached = current;
+    void current.prepared.catch(() => {
+      if (preparedDocuments.get(input.pdfBytes) === cached) preparedDocuments.delete(input.pdfBytes);
+    });
+  }
+  return raceWithAbort(current.prepared, input.signal, 'load PDF for existing-text analysis');
+}
+
+export async function evaluateExistingTextUiCapability(
+  input: ExistingTextUiEvaluationInput,
+): Promise<ExistingTextUiCapability> {
+  if (
+    input.span.editability
+      === 'unsupported'
+  ) {
+    return {
+      status: 'unavailable',
+      reasons: [
+        'This text span is unsupported for existing-PDF editing.',
+      ],
+    };
+  }
+
+  let intent:
+    ExistingTextEditIntent;
+  try {
+    intent =
+      createExistingTextEditIntent(
+        input.span,
+        input.replacementText,
+        input.styleOverride,
+      );
+  } catch (error) {
+    return {
+      status: 'unavailable',
+      reasons: [
+        error instanceof Error
+          ? error.message
+          : String(error),
+      ],
+    };
+  }
+
+  throwIfAborted(input.signal, 'analyze existing-text edit');
+  const prepared = await prepareDocument(input);
+  const { document, lib } = prepared;
+  if (input.regionReflow) {
+    try {
+      if (input.span.revisionId !== input.currentRevisionId || input.styleOverride) {
+        throw new Error('The selected text or style does not match this reflow request.');
+      }
+      const content = readExistingTextPageContentStreamsFromDocument(document, input.span.pageIndex, lib, input.signal);
+      const plan = await prepareExistingTextRegionReflow(document, lib, content, input.span, input.replacementText,
+        input.regionReflow, input.signal);
+      return { status: 'reflow-proved', preview: plan.preview, provenance: plan.first.show.provenance,
+        intent: { ...intent, regionReflow: input.regionReflow,
+          ...(plan.first.range.end - plan.first.range.start < input.span.text.length ? { sourceFragment: plan.first.range } : {}) } };
+    } catch (error) {
+      if (isOperationCancelledError(error)) throw error;
+      return { status: 'unavailable', reasons: [error instanceof Error ? error.message : 'Could not check the reflow region.'] };
+    }
+  }
+  const { clearance, provenance, sourceFragment, sourceFragments } = await analyzeExistingTextPageEdit(
+    document,
+    lib,
+    { currentRevisionId: input.currentRevisionId, span: input.span, intent, signal: input.signal },
+    () => {
+      if (prepared.page?.content.pageIndex !== input.span.pageIndex) {
+        prepared.page = {
+          content: readExistingTextPageContentStreamsFromDocument(
+            document, input.span.pageIndex, lib, input.signal,
+          ),
+        };
+      }
+      const { page } = prepared;
+      // Worker messages clone the span object. Compare its full source
+      // identity and geometry so the cache also works across those messages.
+      const spanKey = JSON.stringify(input.span);
+      if (page.lastMatch?.spanKey !== spanKey) {
+        page.lastMatch = {
+          spanKey,
+          result: matchExistingTextSpanToContentStream({ span: input.span, content: page.content }),
+        };
+      }
+      return { content: page.content, match: page.lastMatch.result };
+    },
+  );
+  if (sourceFragment) intent = { ...intent, sourceFragment };
+  if (sourceFragments) intent = { ...intent, sourceFragments };
+  if (!provenance) {
+    return {
+      status: 'unavailable',
+      intent,
+      reasons: clearance.status === 'unproved' ? clearance.diagnostics : [],
+    };
+  }
+
+  const isRotated = Math.abs(input.span.rotationDegrees ?? 0) > 0.5;
+
+  if (
+    clearance.status
+      === 'proved'
+  ) {
+    const isSubsetSubstitution =
+      clearance.nativeFit?.status === 'unmeasurable' &&
+      clearance.nativeFit.reason === 'MISSING_SUBSET_GLYPHS';
+    const isStyleOverridden = Boolean(input.styleOverride);
+
+    const substituteFontName = resolveBestMatchingStandard14Font(
+      clearance.fontMetadata,
+      provenance.fontResourceName,
+    );
+
+    return {
+      status: 'fallback-proved',
+      intent,
+      provenance,
+      nativeFit: clearance.nativeFit,
+      evidence: clearance.evidence,
+      fontMetadata: clearance.fontMetadata,
+      fallbackReason: isSubsetSubstitution
+        ? 'SUBSET_GLYPH_SUBSTITUTION'
+        : isStyleOverridden
+        ? 'STYLE_OVERRIDE'
+        : isRotated
+        ? 'ROTATED_TEXT'
+        : 'VISUAL_OVERFLOW',
+      substituteFontName,
+    };
+  }
+
+  if (
+    !input.styleOverride &&
+    (!isRotated || (clearance.fontMetadata?.subtype === 'TrueType' &&
+      isRotatedNativePrefixIntent(input.span, intent))) &&
+    clearance.nativeFit
+    && clearance.nativeFit.status
+      === 'fits'
+  ) {
+    return {
+      status: 'native',
+      intent,
+      provenance,
+      nativeFit:
+        clearance.nativeFit,
+      fontMetadata: clearance.fontMetadata,
+    };
+  }
+
+  const reasons = [...clearance.reasons, ...clearance.diagnostics];
+  if (
+    clearance.nativeFit?.status === 'unmeasurable' &&
+    clearance.nativeFit.reason === 'MISSING_SUBSET_GLYPHS'
+  ) {
+    const missing = clearance.nativeFit.missingCharacters ?? [];
+    reasons.unshift(
+      missing.length > 0
+        ? `The font subset does not contain characters: ${missing.join(', ')}.`
+        : 'The font subset does not contain the required glyphs.',
+    );
+  }
+
+  return {
+    status: 'unavailable',
+    intent,
+    provenance,
+    ...(clearance.nativeFit
+      ? {
+          nativeFit:
+            clearance.nativeFit,
+        }
+      : {}),
+    fontMetadata: clearance.fontMetadata,
+    reasons,
+  };
+}

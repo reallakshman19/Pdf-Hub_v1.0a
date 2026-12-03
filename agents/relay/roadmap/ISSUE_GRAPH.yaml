@@ -1,0 +1,169 @@
+{
+  "schema_version": "relay-v2.5",
+  "graph_revision": "IG-0005",
+  "nodes": [
+    {
+      "id": "ISSUE-185",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 185,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/185"
+      }
+    },
+    {
+      "id": "ISSUE-218",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 218,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/218"
+      }
+    },
+    {
+      "id": "ISSUE-227",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 227,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/227"
+      }
+    },
+    {
+      "id": "ISSUE-230",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 230,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/230"
+      },
+      "roadmap_node": "WP-8D3"
+    },
+    {
+      "id": "ISSUE-183",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 183,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/183"
+      }
+    },
+    {
+      "id": "ISSUE-280",
+      "state": "TERMINAL",
+      "github_state": "CLOSED",
+      "github": {
+        "issue_number": 280,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/280"
+      },
+      "roadmap_node": "WP-8E"
+    },
+    {
+      "id": "ISSUE-282",
+      "state": "TERMINAL",
+      "github_state": "CLOSED",
+      "github": {
+        "issue_number": 282,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/282"
+      },
+      "roadmap_node": "WP-8F"
+    },
+    {
+      "id": "ISSUE-284",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 284,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/284"
+      },
+      "roadmap_node": "WP-8G"
+    },
+    {
+      "id": "ISSUE-286",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 286,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/286"
+      },
+      "roadmap_node": "WP-009"
+    },
+    {
+      "id": "ISSUE-288",
+      "state": "ACTIVE",
+      "github_state": "OPEN",
+      "github": {
+        "issue_number": 288,
+        "url": "https://github.com/reallaksh19/Pdf-Hub/issues/288"
+      },
+      "roadmap_node": "WP-010"
+    }
+  ],
+  "relationships": [
+    {
+      "from": "ISSUE-185",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-218"
+    },
+    {
+      "from": "ISSUE-218",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-227"
+    },
+    {
+      "from": "ISSUE-227",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-230"
+    },
+    {
+      "from": "ISSUE-183",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-230"
+    },
+    {
+      "from": "ISSUE-218",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-280"
+    },
+    {
+      "from": "ISSUE-280",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-282"
+    },
+    {
+      "from": "ISSUE-183",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-282"
+    },
+    {
+      "from": "ISSUE-282",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-284"
+    },
+    {
+      "from": "ISSUE-183",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-284"
+    },
+    {
+      "from": "ISSUE-284",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-286"
+    },
+    {
+      "from": "ISSUE-185",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-286"
+    },
+    {
+      "from": "ISSUE-286",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-288"
+    },
+    {
+      "from": "ISSUE-185",
+      "relation": "RELATES_TO",
+      "to": "ISSUE-288"
+    }
+  ]
+}

@@ -1,0 +1,516 @@
+{
+  "schema_version": "relay-v2.5",
+  "progress_basis": {
+    "id": "PB-0003",
+    "roadmap_revision": "RM-0004",
+    "method": "Each roadmap work package contributes one unit when accepted complete. EP, implementation-step and acceptance progress is earned only from durable acceptance evidence, never implementation effort."
+  },
+  "overall": {
+    "earned_weight": 14,
+    "total_weight": 21,
+    "percent": 66.67
+  },
+  "objectives": [
+    {
+      "id": "OBJ-READINESS",
+      "earned_weight": 14,
+      "total_weight": 21,
+      "percent": 66.67
+    }
+  ],
+  "phases": [
+    {
+      "id": "PHASE-004",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "PHASE-005",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "PHASE-006",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "PHASE-007",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "PHASE-008",
+      "earned_weight": 10,
+      "total_weight": 11,
+      "percent": 90.91
+    },
+    {
+      "id": "PHASE-009",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "PHASE-010",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "PHASE-011",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "PHASE-012",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "PHASE-013",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "PHASE-014",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    }
+  ],
+  "work_packages": [
+    {
+      "id": "WP-004",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-005",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-006",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-007",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8A",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8B",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8C1",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8C2",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8C3",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8D1",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8D2",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8D3",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8E",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8F",
+      "earned_weight": 1,
+      "total_weight": 1,
+      "percent": 100
+    },
+    {
+      "id": "WP-8G",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "WP-009",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "WP-010",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "WP-011",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "WP-012",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "WP-013",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    },
+    {
+      "id": "WP-014",
+      "earned_weight": 0,
+      "total_weight": 1,
+      "percent": 0
+    }
+  ],
+  "execution_packages": [
+    {
+      "id": "EP-8G-001",
+      "earned_weight": 0,
+      "total_weight": 100,
+      "percent": 0
+    },
+    {
+      "id": "EP-9-001",
+      "earned_weight": 0,
+      "total_weight": 100,
+      "percent": 0
+    },
+    {
+      "id": "EP-10-001",
+      "earned_weight": 0,
+      "total_weight": 100,
+      "percent": 0
+    }
+  ],
+  "implementation_steps": [
+    {
+      "id": "STEP-01",
+      "ep_id": "EP-8G-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-02",
+      "ep_id": "EP-8G-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-03",
+      "ep_id": "EP-8G-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-04",
+      "ep_id": "EP-8G-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-05",
+      "ep_id": "EP-8G-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-9-01",
+      "ep_id": "EP-9-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-9-02",
+      "ep_id": "EP-9-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-9-03",
+      "ep_id": "EP-9-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-9-04",
+      "ep_id": "EP-9-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-9-05",
+      "ep_id": "EP-9-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-10-01",
+      "ep_id": "EP-10-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-10-02",
+      "ep_id": "EP-10-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-10-03",
+      "ep_id": "EP-10-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-10-04",
+      "ep_id": "EP-10-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    },
+    {
+      "id": "STEP-10-05",
+      "ep_id": "EP-10-001",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0
+    }
+  ],
+  "acceptance_criteria": [
+    {
+      "id": "AC-01",
+      "ep_id": "EP-8G-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "Deterministic corpus/generator, budget manifest, evaluator and benchmark orchestration are implemented, but TEST-01/TEST-05 have not executed on a usable runner; no acceptance weight is earned."
+      ]
+    },
+    {
+      "id": "AC-02",
+      "ep_id": "EP-8G-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 25,
+      "percent": 0,
+      "basis": [
+        "The single-page active-query publication remediation, 1000-page matcher-count regression and query-reuse/cancellation guards are implemented in source, but TEST-02/TEST-03 have not executed on a usable runner; no acceptance weight is earned."
+      ]
+    },
+    {
+      "id": "AC-03",
+      "ep_id": "EP-8G-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "Node and Chromium admission/render/navigation/search measurement drivers are implemented, but TEST-04/TEST-05 benchmark execution is NOT_RUN; measured limits remain unclaimed."
+      ]
+    },
+    {
+      "id": "AC-04",
+      "ep_id": "EP-8G-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "Mutation/save and canonical recovery measurement drivers are implemented and preserve full-materialization truth, but TEST-04/TEST-05 are NOT_RUN; no supported limits or acceptance weight are earned."
+      ]
+    },
+    {
+      "id": "AC-05",
+      "ep_id": "EP-8G-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 15,
+      "percent": 0,
+      "basis": [
+        "audit:phase8-large-document-performance, benchmark:phase8g, certify:phase8g:evidence and certify:phase8g are wired so exact-head benchmark PASS evidence is mandatory, but the chain has not executed under #183; acceptance remains unearned."
+      ]
+    },
+    {
+      "id": "AC-9-01",
+      "ep_id": "EP-9-001",
+      "status": "IN_PROGRESS",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "STEP-9-01 corpus substrate exists on material head 3a0afbcf94c8e3af505b5a254b9e1633cdf798fd: 12 manifest entries, 9 generator-backed and 3 required-pending.",
+        "Two retained candidate PDFs are present but are not acceptance evidence until provenance/redistribution authority and semantic fixture content are independently verified.",
+        "Pinned-protocol takeover must be refreshed through QSET-9-003 before further material writes. No AC-9-01 weight is earned."
+      ]
+    },
+    {
+      "id": "AC-9-02",
+      "ep_id": "EP-9-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 25,
+      "percent": 0,
+      "basis": [
+        "No acceptance weight is earned for AC-9-02; current work remains inside STEP-9-01 and pinned-protocol takeover refresh."
+      ]
+    },
+    {
+      "id": "AC-9-03",
+      "ep_id": "EP-9-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 25,
+      "percent": 0,
+      "basis": [
+        "No acceptance weight is earned for AC-9-03; current work remains inside STEP-9-01 and pinned-protocol takeover refresh."
+      ]
+    },
+    {
+      "id": "AC-9-04",
+      "ep_id": "EP-9-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 15,
+      "percent": 0,
+      "basis": [
+        "No acceptance weight is earned for AC-9-04; current work remains inside STEP-9-01 and pinned-protocol takeover refresh."
+      ]
+    },
+    {
+      "id": "AC-9-05",
+      "ep_id": "EP-9-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 15,
+      "percent": 0,
+      "basis": [
+        "No acceptance weight is earned for AC-9-05; current work remains inside STEP-9-01 and pinned-protocol takeover refresh."
+      ]
+    },
+    {
+      "id": "AC-10-01",
+      "ep_id": "EP-10-001",
+      "status": "IN_PROGRESS",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "STEP-10-01 fixture/oracle implementation exists, but Relay findings F10-01/F10-02/F10-03 remain open.",
+        "Pinned V2.5 conformance review found the prior EP-10-001 quality router omitted ui-ux, accessibility and migration. The corrected EP digest is sha256:e7519b17eb94784634f79e4e58fcd6f894987655c49a767ea65de5e8bfcea3e4.",
+        "Prior QSET-10-001/DISC-10-001/QUAL-10-001/TC-10-001 are historical only after the EP digest change. Fresh QSET-10-002 qualification and candidate-specific MATERIAL_WRITE_READY are required before corrective writes.",
+        "No AC-10-01 weight is earned until the corrected route closes F10-01/F10-02/F10-03 with executed audit/test evidence."
+      ]
+    },
+    {
+      "id": "AC-10-02",
+      "ep_id": "EP-10-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 25,
+      "percent": 0,
+      "basis": [
+        "No Phase 10 /AP implementation or repeated-save acceptance evidence exists yet."
+      ]
+    },
+    {
+      "id": "AC-10-03",
+      "ep_id": "EP-10-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "No named external-viewer compatibility evidence has been executed/retained yet."
+      ]
+    },
+    {
+      "id": "AC-10-04",
+      "ep_id": "EP-10-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 20,
+      "percent": 0,
+      "basis": [
+        "Save/export/review continuity hardening has not started under Phase 10."
+      ]
+    },
+    {
+      "id": "AC-10-05",
+      "ep_id": "EP-10-001",
+      "status": "NOT_STARTED",
+      "earned_weight": 0,
+      "total_weight": 15,
+      "percent": 0,
+      "basis": [
+        "Signed-rewrite warning and Phase 10 certification evidence have not been produced."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!--
+      No Content-Security-Policy-Report-Only meta tag here on purpose.
+      Verified with Chromium: browsers ignore that directive entirely when
+      delivered via <meta> (spec-defined; only the enforcing
+      Content-Security-Policy is meta-deliverable) -- console says exactly
+      that. A meta tag here would silently do nothing. See
+      tasks/DRIFT-REPORT.md Finding 8 for the header-based alternative
+      (frontend/nginx.conf has it) and why the live GitHub Pages deployment
+      needs a hosting decision to get a working Report-Only CSP at all.
+    -->
+    <title>DocCraft — PDF Editor</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
